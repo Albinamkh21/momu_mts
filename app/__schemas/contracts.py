@@ -12,6 +12,7 @@ class ContractStatus(str, Enum):
     DRAFT = "DRAFT"
     ACTIVE = "ACTIVE"
     TERMINATED = "TERMINATED"
+    NEEDS_REVIEW = "NEEDS_REVIEW"
 
 
 class ContractDirectionType(str, Enum):
@@ -27,6 +28,8 @@ class ContractBase(BaseModel):
     valid_to: Optional[datetime.date] = None
     status: ContractStatus = ContractStatus.DRAFT
     direction_type: Optional[ContractDirectionType] = None
+    comments: Optional[str] = None
+    auto_renewal: Optional[bool] = None
 
     @model_validator(mode="after")
     def _validate_dates(self) -> "ContractBase":
@@ -46,6 +49,8 @@ class ContractUpdate(BaseModel):
     valid_to: Optional[datetime.date] = None
     status: Optional[ContractStatus] = None
     direction_type: Optional[ContractDirectionType] = None
+    comments: Optional[str] = None
+    auto_renewal: Optional[bool] = None
 
     @model_validator(mode="after")
     def _validate_dates(self) -> "ContractUpdate":
@@ -66,6 +71,8 @@ class ContractResponse(BaseModel):
     direction_type: Optional[ContractDirectionType] = None
     file_path: Optional[str] = Field(None, description="Папка со сгенерированным файлом договора")
     file_name: Optional[str] = Field(None, description="Имя сгенерированного файла договора (.docx)")
+    comments: Optional[str] = None
+    auto_renewal: Optional[bool] = None
 
     model_config = {"from_attributes": True, "populate_by_name": True}
 

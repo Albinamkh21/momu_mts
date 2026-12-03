@@ -42,6 +42,7 @@ services:
 
   app:
     build: .
+    image: momu_app_image:latest
     container_name: momu_app
 
     command: uvicorn main:app --host 0.0.0.0 --port ${APP_PORT} --reload --log-level debug
@@ -76,7 +77,8 @@ services:
       - momu-network
 
   momu_worker:
-    build: .
+   # build: .
+    image: momu_app_image:latest
     container_name: momu_worker
     restart: always
     command: watchfiles --filter python "celery -A core.celery_app worker --loglevel=info"
@@ -100,7 +102,8 @@ services:
       - momu-network
 
   momu_beat:
-    build: .
+   # build: .
+    image: momu_app_image:latest
     container_name: momu_beat
     restart: always
     command: celery -A core.celery_app beat --loglevel=info

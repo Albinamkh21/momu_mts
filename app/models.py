@@ -569,7 +569,7 @@ class TrackLabel(Base):
 class Contract(Base):
     __tablename__ = 'contract'
     __table_args__ = (
-        CheckConstraint("status IN ('DRAFT', 'ACTIVE', 'TERMINATED')", name='contract_status_check'),
+        CheckConstraint("status IN ('DRAFT', 'ACTIVE', 'TERMINATED', 'NEEDS_REVIEW')", name='contract_status_check'),
         CheckConstraint("direction_type IN ('DIRECT_ARTIST', 'LABEL_CATALOG')", name='contract_direction_type_check'),
         ForeignKeyConstraint(['right_holder_id'], ['right_holder.id'], name='contract_right_holder_id_fkey'),
         PrimaryKeyConstraint('id', name='contract_pkey'),
@@ -587,6 +587,8 @@ class Contract(Base):
     # Папка (file_path) и имя (file_name) сгенерированного файла договора (.docx) на диске.
     file_path: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
     file_name: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    comments: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    auto_renewal: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text('false'))
 
     right_holder: Mapped['RightHolder'] = relationship('RightHolder', back_populates='contract')
     track_right: Mapped[list['TrackRight']] = relationship('TrackRight', back_populates='contract')
@@ -859,3 +861,37 @@ class ContractAnnexItem(Base):
     )
 
     annex: Mapped["ContractAnnex"] = relationship("ContractAnnex", back_populates="items")
+
+class StagingContract(Base):
+    __tablename__ = 'staging_contract'
+    __table_args__ = (
+        PrimaryKeyConstraint('id', name='staging_contract_pkey'),
+        Index('idx_staging_contract_contract_number', 'contract_number'),
+        Index('idx_staging_contract_upload_id', 'upload_id'),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    contract_number: Mapped[Optional[int]] = mapped_column(Integer)
+    agent_name: Mapped[Optional[str]] = mapped_column(Text)
+    comments: Mapped[Optional[str]] = mapped_column(Text)
+    contract_raw_no: Mapped[Optional[str]] = mapped_column(Text)
+    signed_date: Mapped[Optional[str]] = mapped_column(Text)
+    valid_until: Mapped[Optional[str]] = mapped_column(Text)
+    contact: Mapped[Optional[str]] = mapped_column(Text)
+    email: Mapped[Optional[str]] = mapped_column(Text)
+    upload_id: Mapped[Optional[uuid.UUID]] = mapped_column(Uuid)
+    user_id: Mapped[Optional[int]] = mapped_column(Integer)
+    created_at: Mapped[datetime.datetime] = mapped_column(
+        DateTime(True),
+        nullable=False,
+        server_default=text('now()'),
+    )
+    contract_type: Mapped[Optional[str]] = mapped_column(Text)
+    right_holder_id: Mapped[Optional[int]] = mapped_column(BigInteger)
+    valid_from_parsed: Mapped[Optional[datetime.date]] = mapped_column(Date)
+    valid_until_parsed: Mapped[Optional[datetime.date]] = mapped_column(Date)
+    auto_renewal: Mapped[bool] = mapped_column(
+        Boolean,
+        nullable=False,
+        server_default=text('false'),
+    )    

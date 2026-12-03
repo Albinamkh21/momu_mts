@@ -2,6 +2,7 @@ export const CONTRACT_STATUS_OPTIONS = [
   { value: 'DRAFT', label: 'Черновик' },
   { value: 'ACTIVE', label: 'Активный' },
   { value: 'TERMINATED', label: 'Прекращен' },
+  { value: 'NEEDS_REVIEW', label: 'На проверке' },
 ];
 
 export const CONTRACT_DIRECTION_TYPE_OPTIONS = [

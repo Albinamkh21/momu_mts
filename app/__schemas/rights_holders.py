@@ -3,10 +3,17 @@ from __future__ import annotations
 
 import datetime
 from enum import Enum
-from typing import List, Optional
+from typing import List, Optional, Annotated
 
-from pydantic import BaseModel, EmailStr, Field, model_validator
+from pydantic import BaseModel, EmailStr, Field, model_validator, BeforeValidator
 
+def _empty_to_none(v):
+    if isinstance(v, str):
+        v = v.strip()
+        return v or None
+    return v
+
+CleanEmail = Annotated[Optional[EmailStr], BeforeValidator(_empty_to_none)]
 
 class RightsHolderType(str, Enum):
     INDIVIDUAL = "INDIVIDUAL"
@@ -22,8 +29,8 @@ class RightsHolderBase(BaseModel):
     alias: Optional[str] = Field(None, max_length=255)
     label_id: Optional[int] = None
 
-    email: Optional[EmailStr] = None
-    phone: Optional[str] = Field(None, max_length=50)
+    email: CleanEmail = None
+    phone: Optional[str] = Field(None, max_length=100)
     address: Optional[str] = None
 
     full_name: Optional[str] = Field(None, max_length=255)
@@ -54,7 +61,19 @@ class RightsHolderBase(BaseModel):
 
 
 class RightsHolderCreate(RightsHolderBase):
-    pass
+    @model_validator(mode="after")
+    def _validate_type_specific_fields(self) -> "RightsHolderCreate":
+        full_name = self.full_name.strip() if self.full_name else ""
+        company_name = self.company_name.strip() if self.company_name else ""
+        iin_bin = self.iin_bin.strip() if self.iin_bin else ""
+
+        if self.type in (RightsHolderType.INDIVIDUAL, RightsHolderType.IP) and not full_name:
+            raise ValueError("full_name обязателен для физического лица/ИП")
+        if self.type == RightsHolderType.COMPANY and not company_name:
+            raise ValueError("company_name обязателен для юридического лица")
+        if self.type in (RightsHolderType.COMPANY, RightsHolderType.IP) and not iin_bin:
+            raise ValueError("iin_bin обязателен для юридического лица/ИП")
+        return self
 
 
 class RightsHolderUpdate(BaseModel):
@@ -63,8 +82,8 @@ class RightsHolderUpdate(BaseModel):
     alias: Optional[str] = Field(None, max_length=255)
     label_id: Optional[int] = None
 
-    email: Optional[EmailStr] = None
-    phone: Optional[str] = Field(None, max_length=50)
+    email: CleanEmail = None
+    phone: Optional[str] = Field(None, max_length=100)
     address: Optional[str] = None
 
     full_name: Optional[str] = Field(None, max_length=255)

@@ -14,7 +14,7 @@ adbc-driver-postgresql
 xlsxwriter
 pandas<3
 numpy==1.26.4
-pyarrow>=14.0.1
+pyarrow>=14.0.1,<26
 openpyxl
 
 watchfiles

@@ -12,11 +12,12 @@ export const ContractGrid = ({
   onViewAnnexes,
   searchTrigger,
   onOpenFolder,
+  getLocalFolderUrl,
   onUploadFile,
 }) => {
   const columnDefs = useMemo(
-    () => getContractColumns({ onView, onEdit, onViewRightHolder, onViewAnnexes, onOpenFolder, onUploadFile }),
-    [onView, onEdit, onViewRightHolder, onViewAnnexes, onOpenFolder, onUploadFile]
+    () => getContractColumns({ onView, onEdit, onViewRightHolder, onViewAnnexes, onOpenFolder, getLocalFolderUrl, onUploadFile }),
+    [onView, onEdit, onViewRightHolder, onViewAnnexes, onOpenFolder, getLocalFolderUrl, onUploadFile]
   );
 
   return (

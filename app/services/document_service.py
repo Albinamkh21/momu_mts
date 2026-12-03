@@ -117,26 +117,37 @@ class DocumentService:
             "valid_from_kz": cls._format_date_kz(valid_from),
             "valid_to_kz":   cls._format_date_kz(valid_to),
         }
+   
+
     @classmethod
     def _get_contract_dir(cls, contract, holder) -> Path:
-        """Возвращает (и создает при необходимости) папку договора на диске.
+        """Возвращает (и создаёт при необходимости) папку договора: {номер}_ЛД_{имя ПО}[ ({alias})]."""
+        contract_number = str(contract.contract_number or "").strip()
+        holder_name = (holder.name or holder.full_name or "").strip() if holder else ""
+        alias = (holder.alias or "").strip() if holder else ""
 
-        Используется и для договора, и для его приложений (annex), чтобы все
-        сгенерированные документы одного договора лежали в одной папке.
-        """
-        contract_number = contract.contract_number
-        holder_name = holder.name or holder.full_name or ""
-        alias = holder.alias or ""
+        if holder_name and alias:
+            holder_part = f"{holder_name} ({alias})"
+        else:
+            holder_part = holder_name or alias
 
-        safe_identifier = alias if alias else holder_name
+        #raw_name = f"{contract_number}_ЛД_{holder_part}" if holder_part else f"{contract_number}_ЛД"
+        raw_name = holder_part
         clean_folder_name = "".join(
-            c for c in f"{contract_number}_{safe_identifier}" if c.isalnum() or c in (' ', '_', '-')
+            c for c in raw_name if c.isalnum() or c in (" ", "_", "-", "(", ")")
         ).strip()
 
         contract_dir = cls.BASE_STORAGE_DIR / clean_folder_name
         contract_dir.mkdir(parents=True, exist_ok=True)
         return contract_dir
 
+    @classmethod
+    def ensure_active_contract_dir(cls, contract, holder) -> Optional[Path]:
+        """Создаёт папку на диске только если статус договора 'ACTIVE'."""
+        if (getattr(contract, "status", None) or "").upper() != "ACTIVE":
+            return None
+        return cls._get_contract_dir(contract, holder)
+    
     @classmethod
     def generate_contract_doc(cls, contract, holder, payload_extra: dict = None) -> str:
         payload_extra = payload_extra or {}

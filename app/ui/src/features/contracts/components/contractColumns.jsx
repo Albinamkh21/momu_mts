@@ -2,13 +2,24 @@ import React from 'react';
 import { CONTRACT_STATUS_OPTIONS } from './contractFilterFields';
 
 const STATUS_LABELS = Object.fromEntries(CONTRACT_STATUS_OPTIONS.map((o) => [o.value, o.label]));
+const formatDateDmy = (val) => {
+  if (!val) return '';
+  const m = String(val).match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (m) return `${m[3]}-${m[2]}-${m[1]}`;
+  const d = new Date(val);
+  if (Number.isNaN(d.getTime())) return String(val);
+  const dd = String(d.getDate()).padStart(2, '0');
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const yyyy = d.getFullYear();
+  return `${dd}-${mm}-${yyyy}`;
+};
 
-export const getContractColumns = ({ onView, onEdit, onViewRightHolder, onViewAnnexes, onOpenFolder, onUploadFile }) => [
+export const getContractColumns = ({ onView, onEdit, onViewRightHolder, onViewAnnexes, onOpenFolder, getLocalFolderUrl, onUploadFile }) => [
   { field: 'id', headerName: 'ID', width: 70, sortable: true },
   {
     field: 'contract_number',
     headerName: 'Номер договора',
-    flex: 0.56, // 👈 Уменьшили ширину еще на 30% (было 0.8)
+    flex: 0.28,
     sortable: true,
     cellRenderer: (params) => {
       if (!params.data) return <span style={{ color: '#aaa' }}>Загрузка...</span>;
@@ -22,7 +33,7 @@ export const getContractColumns = ({ onView, onEdit, onViewRightHolder, onViewAn
   {
     field: 'right_holder_name',
     headerName: 'Правообладатель',
-    flex: 1.02, // 👈 Уменьшили ширину еще на 15% (было 1.2)
+    flex: 2, 
     sortable: false,
     cellRenderer: (params) => {
       if (!params.data) return <span style={{ color: '#aaa' }}>Загрузка...</span>;
@@ -43,68 +54,101 @@ export const getContractColumns = ({ onView, onEdit, onViewRightHolder, onViewAn
     sortable: true,
     valueFormatter: (p) => STATUS_LABELS[p.value] || p.value,
   },
-  { field: 'valid_from', headerName: 'Действует с', width: 120, sortable: true },
-  { field: 'valid_to', headerName: 'Действует до', width: 120, sortable: true },
+  { field: 'valid_from', headerName: 'Действует с', width: 120, sortable: true, valueFormatter: (p) => formatDateDmy(p.value) },
+  { field: 'valid_to', headerName: 'Действует до', width: 120, sortable: true, valueFormatter: (p) => formatDateDmy(p.value) },
+  {
+    field: 'auto_renewal',
+    headerName: 'Автопролонгация',
+    width: 100,
+    sortable: true,
+    valueFormatter: (p) => (p.value ? 'Да' : 'Нет'),
+  },
+  {
+    field: 'comments',
+    headerName: 'Комментарии',
+    width: 200,
+     flex: 0.6, 
+    sortable: false,
+  },
   {
     headerName: '',
-    width: 220, // 👈 Расширили колонку действий, чтобы поместились все иконки
+    width: 250, // 👈 Расширили колонку действий, чтобы поместились все иконки
     sortable: false,
     filter: false,
     cellRenderer: (params) => {
       if (!params.data) return null;
+      const btnStyle = {
+        width: '28px',
+        height: '28px',
+        padding: 0,
+        margin: 0,
+        display: 'inline-flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        fontSize: '0.95rem',
+        lineHeight: 1,
+        boxSizing: 'border-box',
+      };
       return (
-        <>
-          {/* Кнопка перехода к папке договора */}
+        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
           <button
             type="button"
             className="btn-sm"
+            style={btnStyle}
             onClick={() => onOpenFolder && onOpenFolder(params.data)}
             title="Открыть папку договора"
-            style={{ marginRight: '0.25rem' }}
+          >
+            📥
+          </button>
+          <a
+            href={getLocalFolderUrl(params.data)}
+            className="btn btn-icon btn-secondary contract-action-btn"
+            style={btnStyle}
+            title="Открыть папку в Проводнике"
+            onClick={(e) => {
+              if (!params.data.file_path) e.preventDefault();
+            }}
+            width
           >
             📁
-          </button>
+          </a>
           <button
             type="button"
             className="btn-sm"
+            style={btnStyle}
             onClick={() => onViewAnnexes && onViewAnnexes(params.data.id, params.data.contract_number)}
             title="Приложения к договору"
-            style={{ marginRight: '0.25rem' }}
           >
             📌
           </button>
           <button
             type="button"
             className="btn-sm"
+            style={btnStyle}
             onClick={() => onEdit && onEdit(params.data.id)}
             title="Редактировать договор"
           >
             ✎
           </button>
           <button
-              type="button"
-              className="btn-sm"
-              onClick={() => onUploadFile && onUploadFile(params.data)}
-              title="Загрузить файл в папку договора"
-              style={{
-                marginRight: '0.25rem',
-                fontSize: '1.15rem',
-                fontWeight: 700,
-                lineHeight: 1,
-              }}
-            >
+            type="button"
+            className="btn-sm"
+            style={btnStyle}
+            onClick={() => onUploadFile && onUploadFile(params.data)}
+            title="Загрузить файл в папку договора"
+          >
             +
           </button>
           <button
             type="button"
             className="btn-sm btn-danger"
+            style={btnStyle}
             onClick={() => params.context.requestDelete(params.data)}
             title="Удалить договор"
-            style={{ marginLeft: '0.25rem' }}
           >
             🗑
           </button>
-        </>
+        </div>
       );
     },
   },

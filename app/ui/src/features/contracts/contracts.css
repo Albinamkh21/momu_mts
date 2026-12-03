@@ -154,3 +154,30 @@
   gap: 14px;
   max-width: 500px;
 }
+
+.contract-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.contract-actions .contract-action-btn,
+a.contract-action-btn,
+button.contract-action-btn {
+  width: 28px;
+  min-width: 28px;
+  max-width: 28px;
+  height: 28px;
+  min-height: 28px;
+  max-height: 28px;
+  flex: 0 0 28px;
+  padding: 0;
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.95rem;
+  line-height: 1;
+  box-sizing: border-box;
+  text-decoration: none;
+}

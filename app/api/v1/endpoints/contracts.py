@@ -372,11 +372,11 @@ def upload_contract_file(
     if not contract.file_path:
         raise HTTPException(status_code=400, detail="У договора не задана папка (file_path)")
 
-    if not file.filename:
-        raise HTTPException(status_code=400, detail="Некорректное имя файла")
+    safe_filename, error = validate_upload_file(file)
+    if error:
+        raise HTTPException(status_code=400, detail=error)
 
     os.makedirs(contract.file_path, exist_ok=True)
-    safe_filename = os.path.basename(file.filename)
     dest_path = os.path.join(contract.file_path, safe_filename)
 
     try:
@@ -392,4 +392,28 @@ def upload_contract_file(
         "file_path": dest_path,
     }
 
+
+from pathlib import Path
+ALLOWED_EXTENSIONS = {
+    ".pdf", ".doc", ".docx", ".xls", ".xlsx",
+    ".jpg", ".jpeg", ".png", ".tif", ".tiff",
+}
+MAX_FILE_SIZE = 25 * 1024 * 1024  # 25 МБ
+
+
+def validate_upload_file(file: UploadFile) -> tuple[str | None, str | None]:
+    """Возвращает (safe_filename, error_message)."""
+    if not file.filename:
+        return None, "Некорректное имя файла"
+
+    safe_filename = os.path.basename(file.filename).replace("\x00", "")
+    ext = Path(safe_filename).suffix.lower()
+    if ext not in ALLOWED_EXTENSIONS:
+        return None, f"Недопустимый формат файла ({ext or 'без расширения'})"
+
+    # Если размер известен заранее — отсекаем сразу
+    if file.size and file.size > MAX_FILE_SIZE:
+        return None, "Файл слишком большой"
+
+    return safe_filename, None
     

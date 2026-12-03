@@ -9,6 +9,7 @@ import { getRightHolders } from '../rightHolders/api/rightHolders.api';
 import './contracts.css';
 
 const STORAGE_KEY = 'contracts_filters';
+const backendUri = import.meta.env.VITE_BACKEND_URI || 'http://localhost:8000';
 
 const getInitialFilters = () => {
   const saved = localStorage.getItem(STORAGE_KEY);
@@ -85,7 +86,7 @@ export const ContractPage = ({ onViewRightHolder, onViewAnnexes }) => {
     }
     // Формируем ссылку на бэкенд (порт 8000), а не на Vite (5173)
     const webPath = contract.file_path.replace(/^\/docs/, '/files');
-    const fileUrl = `http://localhost:8000${webPath}/${contract.file_name}`;
+    const fileUrl = `${backendUri}${webPath}/${contract.file_name}`;
     
     // Открываем в новом окне
     window.open(fileUrl, '_blank');
@@ -180,6 +181,44 @@ export const ContractPage = ({ onViewRightHolder, onViewAnnexes }) => {
     }
   };
 
+    // Новая функция — открывает папку в Проводнике Windows
+  const handleOpenLocalFolder = (contract) => {
+    setActionError('');
+    if (!contract.file_path) {
+      setActionError('Путь к папке договора не найден в данных.');
+      return;
+    }
+
+    // Базовый путь берем из .env (на деве F:\momu\docs, на проде //IP/docs)
+    const baseStorage = import.meta.env.VITE_FILE_STORAGE || 'f:/momu/docs';
+
+    // Убираем "/docs" из начала пути из БД
+    const relativePath = contract.file_path.replace(/^\/docs/, '');
+
+    // Склеиваем и заменяем обратные слэши на прямые (для браузера)
+    const fullPath = `${baseStorage}${relativePath}`.replace(/\\/g, '/');
+
+    // Кодируем спецсимволы (пробелы, кириллицу), оставляя слэши
+    const encodedPath = encodeURI(fullPath);
+
+    // Три слэша для локального диска
+    const folderUrl = `file:///${encodedPath}`;
+
+    console.log('📂 Открываем локальную папку:', folderUrl); // для отладки
+    window.open(folderUrl, '_blank');
+  };
+
+  const getLocalFolderUrl = (contract) => {
+    if (!contract.file_path) return '#';
+    
+    const baseStorage = import.meta.env.VITE_FILE_STORAGE;
+    const relativePath = contract.file_path.replace(/^\/docs/, '');
+    const fullPath = `${baseStorage}${relativePath}`.replace(/\\/g, '/');
+    
+    // Кодируем путь (пробелы, кириллицу)
+    return `file:///${encodeURI(fullPath)}`;
+  };
+
   return (
     <CrudPageLayout
       className="contracts-page"
@@ -225,6 +264,7 @@ export const ContractPage = ({ onViewRightHolder, onViewAnnexes }) => {
         onViewRightHolder={onViewRightHolder}
         onViewAnnexes={onViewAnnexes}
         onOpenFolder={handleOpenFolder}
+        getLocalFolderUrl={getLocalFolderUrl} 
         onDownloadContract={handleDownloadContract}
         onUploadFile={handleOpenUploadDialog}
       />

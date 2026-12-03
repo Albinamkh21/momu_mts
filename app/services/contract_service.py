@@ -7,6 +7,7 @@ import subprocess
 from asyncio.log import logger
 from pathlib import Path
 from typing import Optional
+from types import SimpleNamespace
 
 import re
 import uuid
@@ -24,7 +25,7 @@ from __crud.right_holder_repository import RightHolderRepository
 from __schemas.contracts import ContractCreate, ContractResponse, ContractUpdate
 from core.constants import _TRANSLIT_MAP
 from difflib import SequenceMatcher
-from datetime import datetime
+from datetime import date, datetime
 from services.csv_writer import TomeWriterFactory
 
 
@@ -49,6 +50,8 @@ class ContractService:
             direction_type=obj.direction_type,
             file_path=obj.file_path,
             file_name=obj.file_name,
+            comments=obj.comments,
+            auto_renewal=obj.auto_renewal,
         )
 
     def list(
@@ -317,6 +320,87 @@ class ContractService:
     )
     _PLAIN_NUMBER_RE = re.compile(r"(?<![A-Za-zА-Яа-яЁё0-9-])(\d+)(?![-/0-9])")
 
+    from datetime import date, datetime
+    import re
+    from typing import Optional
+
+    _MONTHS_RU = {
+        "январь": 1, "января": 1,
+        "февраль": 2, "февраля": 2,
+        "март": 3, "марта": 3,
+        "апрель": 4, "апреля": 4,
+        "май": 5, "мая": 5, "мае": 5,
+        "июнь": 6, "июня": 6,
+        "июль": 7, "июля": 7,
+        "август": 8, "августа": 8,
+        "сентябрь": 9, "сентября": 9,
+        "октябрь": 10, "октября": 10,
+        "ноябрь": 11, "ноября": 11,
+        "декабрь": 12, "декабря": 12,
+    }
+
+    _DATE_WORDS_RE = re.compile(
+        r"(\d{1,2})\s+([а-яё]+)\s+(\d{4})(?:\s*г\.?)?",
+        re.IGNORECASE,
+    )
+    _DATE_DMY_RE = re.compile(r"\b(\d{1,2})[./-](\d{1,2})[./-](\d{4})\b")
+    _DATE_ISO_RE = re.compile(r"\b(\d{4})-(\d{1,2})-(\d{1,2})\b")
+    _AUTO_RENEWAL_RE = re.compile(r"автопролонгац\w*", re.IGNORECASE)
+
+    @classmethod
+    def normalize_date_value(cls, raw_val: Optional[object]) -> Optional[date]:
+        """Общая нормализация любых полей дат в datetime.date; для текста без даты возвращает None."""
+        if raw_val is None:
+            return None
+        if isinstance(raw_val, datetime):
+            return raw_val.date()
+        if isinstance(raw_val, date):
+            return raw_val
+
+        s = str(raw_val).strip()
+        if not s:
+            return None
+
+        cleaned = re.sub(r"[«»\"“”]", "", s)
+        cleaned = re.sub(r"\s+", " ", cleaned).strip().lower()
+
+        m_words = cls._DATE_WORDS_RE.search(cleaned)
+        if m_words:
+            day = int(m_words.group(1))
+            month = cls._MONTHS_RU.get(m_words.group(2))
+            year = int(m_words.group(3))
+            if month:
+                try:
+                    return date(year, month, day)
+                except ValueError:
+                    return None
+
+        m_dmy = cls._DATE_DMY_RE.search(cleaned)
+        if m_dmy:
+            day, month, year = int(m_dmy.group(1)), int(m_dmy.group(2)), int(m_dmy.group(3))
+            try:
+                return date(year, month, day)
+            except ValueError:
+                return None
+
+        m_iso = cls._DATE_ISO_RE.search(cleaned)
+        if m_iso:
+            year, month, day = int(m_iso.group(1)), int(m_iso.group(2)), int(m_iso.group(3))
+            try:
+                return date(year, month, day)
+            except ValueError:
+                return None
+
+        return None
+
+    @classmethod
+    def has_auto_renewal(cls, *values: Optional[object]) -> bool:
+        """Возвращает True, если хотя бы в одном значении встречается слово 'автопролонгация', иначе False."""
+        for val in values:
+            if val is not None and cls._AUTO_RENEWAL_RE.search(str(val)):
+                return True
+        return False
+
     @classmethod
     def extract_license_contract_number(cls, raw_no: Optional[str]) -> Optional[int]:
         """Извлекает числовой номер только если в строке есть и 'Лицензионный договор', и 'ММП'."""
@@ -400,6 +484,50 @@ class ContractService:
     _PARENS_RE = re.compile(r"\([^)]*\)")
     _NON_ALNUM_RE = re.compile(r"[^a-z0-9\s]+")
     _SPACES_RE = re.compile(r"\s+")
+
+    _PHONE_SPLIT_RE = re.compile(r"[,;/()]+")
+    _DIGITS_RE = re.compile(r"\D+")
+
+    _EMAIL_EXTRACT_RE = re.compile(
+        r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}"
+        )
+
+    @classmethod
+    def normalize_email(cls, raw_val: Optional[object]) -> Optional[str]:
+        """Возвращает валидный email в нижнем регистре либо None, если валидного адреса нет."""
+        if raw_val is None:
+            return None
+        text_val = str(raw_val).strip()
+        if not text_val:
+            return None
+        match = cls._EMAIL_EXTRACT_RE.search(text_val)
+        if not match:
+            return None
+        return match.group(0).lower()
+
+    @classmethod
+    def normalize_phone_number(cls, raw_val: Optional[object]) -> Optional[str]:
+        if raw_val is None:
+            return None
+        digits = cls._DIGITS_RE.sub("", str(raw_val))
+        if len(digits) == 11 and digits[0] in ("7", "8"):
+            return f"+7{digits[1:]}"
+        if len(digits) == 10 and digits[0] in ("7", "9"):
+            return f"+7{digits}"
+        return None
+
+    @classmethod
+    def extract_phone_numbers(cls, raw_contact: Optional[object]) -> list[str]:
+        if not raw_contact:
+            return []
+        result: list[str] = []
+        seen: set[str] = set()
+        for part in cls._PHONE_SPLIT_RE.split(str(raw_contact)):
+            phone = cls.normalize_phone_number(part)
+            if phone and phone not in seen:
+                seen.add(phone)
+                result.append(phone)
+        return result
 
     def _translit(text: str) -> str:
         """Транслитерация кириллицы → латиница, остальные символы без изменений."""
@@ -584,6 +712,44 @@ class ContractService:
     re.IGNORECASE,
 )
 
+    def normalize_staging_phones(
+        self,
+        upload_id: str,
+        staging_table: str = "staging_contract",
+    ) -> int:
+        uid = uuid.UUID(str(upload_id))
+
+        rows = self._exec(
+            text(
+                f"""
+                SELECT id, contact
+                FROM {staging_table}
+                WHERE upload_id = :uid
+                """
+            ),
+            {"uid": uid},
+        ).fetchall()
+
+        if not rows:
+            return 0
+
+        updates = []
+        for row in rows:
+            phones = self.extract_phone_numbers(getattr(row, "contact", None))
+            phone_val = ", ".join(phones) if phones else None
+            updates.append({"id": row.id, "phone": phone_val})
+
+        self._exec(
+            text(
+                f"""
+                UPDATE {staging_table}
+                SET phone = :phone
+                WHERE id = :id
+                """
+            ),
+            updates,
+        )
+        return len(updates)
 
     @classmethod
     def parse_right_holder_name(cls, raw_name: Optional[str]) -> tuple[Optional[int], str]:
@@ -604,6 +770,343 @@ class ContractService:
         cleaned_name = text_val[match.end():].strip()
         return code_num, cleaned_name
 
+    def normalize_staging_dates_and_renewal(
+        self,
+        upload_id: str,
+        staging_table: str = "staging_contract",
+    ) -> int:
+        """Переносит нормализованные даты начала/окончания и флаг auto_renewal в staging_contract."""
+        uid = uuid.UUID(str(upload_id))
+
+        rows = self._exec(
+            text(
+                f"""
+                SELECT id, signed_date, valid_until
+                FROM {staging_table}
+                WHERE upload_id = :uid
+                """
+            ),
+            {"uid": uid},
+        ).fetchall()
+
+        if not rows:
+            return 0
+
+        updates = []
+        for row in rows:
+            raw_start = getattr(row, "signed_date", None)
+            raw_end = getattr(row, "valid_until", None)
+            updates.append(
+                {
+                    "id": row.id,
+                    "valid_from_parsed": self.normalize_date_value(raw_start),
+                    "valid_until_parsed": self.normalize_date_value(raw_end),
+                    "auto_renewal": self.has_auto_renewal(raw_start, raw_end),
+                }
+            )
+
+        self._exec(
+            text(
+                f"""
+                UPDATE {staging_table}
+                SET
+                    valid_from_parsed = :valid_from_parsed,
+                    valid_until_parsed = :valid_until_parsed,
+                    auto_renewal = :auto_renewal
+                WHERE id = :id
+                """
+            ),
+            updates,
+        )
+        return len(updates)
+
+
+    def _get_or_create_unknown_holder_id(
+        self,
+        right_holder_table: str = "right_holder",
+        unknown_name: str = "Неизвестный правообладатель",
+    ) -> int:
+        row = self._exec(
+            text(f"SELECT id FROM {right_holder_table} WHERE name = :name AND iin_bin IS NULL LIMIT 1"),
+            {"name": unknown_name},
+        ).fetchone()
+        if row:
+            return int(row[0])
+
+        created = self._exec(
+            text(
+                f"""
+                INSERT INTO {right_holder_table} (name, type)
+                VALUES (:name, 'UNKNOWN')
+                RETURNING id
+                """
+            ),
+            {"name": unknown_name},
+        ).fetchone()
+        return int(created[0])
+
+    def publish_staging_to_contracts(
+        self,
+        upload_id: str,
+        staging_table: str = "staging_contract",
+        right_holder_table: str = "right_holder",
+        matched_status: str = "ACTIVE",
+        missing_holder_status: str = "NEEDS_REVIEW",
+    ) -> dict[str, int]:
+        """Записывает строки из staging_contract в contract: с ПО — ACTIVE, без ПО — NEEDS_REVIEW."""
+        uid = uuid.UUID(str(upload_id))
+
+        rows = self._exec(
+            text(
+                f"""
+                SELECT
+                    id,
+                    contract_number,
+                    right_holder_id,
+                    contract_type,
+                    signed_date,
+                    valid_until,
+                    valid_from_parsed,
+                    valid_until_parsed,
+                    auto_renewal,
+                    comments
+                FROM {staging_table}
+                WHERE upload_id = :uid
+                  AND contract_number IS NOT NULL
+                  AND TRIM(CAST(contract_number AS TEXT)) <> ''
+                ORDER BY id
+                """
+            ),
+            {"uid": uid},
+        ).fetchall()
+
+        if not rows:
+            return {"inserted_count": 0, "skipped_existing_count": 0}
+
+        existing_numbers = {
+            str(r[0])
+            for r in self._exec(
+                text("SELECT contract_number FROM contract WHERE contract_number IS NOT NULL")
+            ).fetchall()
+        }
+
+        unknown_holder_id: Optional[int] = None
+        to_insert: list[dict] = []
+        skipped_existing = 0
+
+        for row in rows:
+            contract_no = str(row.contract_number).strip()
+            if not contract_no:
+                continue
+            if contract_no in existing_numbers:
+                skipped_existing += 1
+                continue
+
+            has_holder = row.right_holder_id is not None
+            if has_holder:
+                holder_id = int(row.right_holder_id)
+                row_status = matched_status
+            else:
+                if unknown_holder_id is None:
+                    unknown_holder_id = self._get_or_create_unknown_holder_id(right_holder_table)
+                holder_id = unknown_holder_id
+                row_status = missing_holder_status
+
+            raw_end = getattr(row, "valid_until", None)
+            valid_from_val = getattr(row, "valid_from_parsed", None) or self.normalize_date_value(
+                getattr(row, "signed_date", None)
+            )
+            valid_to_val = getattr(row, "valid_until_parsed", None) or self.normalize_date_value(raw_end)
+            auto_renewal_val = bool(getattr(row, "auto_renewal", False)) or self.has_auto_renewal(
+                getattr(row, "signed_date", None),
+                raw_end,
+            )
+
+            raw_comments = getattr(row, "comments", None)
+            comment_parts: list[str] = []
+            if raw_comments is not None and str(raw_comments).strip():
+                comment_parts.append(str(raw_comments).strip())
+            if not has_holder:
+                comment_parts.append("ПО не найден при импорте")
+            if valid_to_val is None and raw_end and str(raw_end).strip():
+                comment_parts.append(str(raw_end).strip())
+            comment_val = "; ".join(comment_parts)[:255] if comment_parts else None
+
+            to_insert.append(
+                {
+                    "contract_number": contract_no,
+                    "right_holder_id": holder_id,
+                    "valid_from": valid_from_val,
+                    "valid_to": valid_to_val,
+                    "signed_date": valid_from_val,
+                    "status": row_status,
+                    "direction_type": getattr(row, "contract_type", None),
+                    "file_path": None,
+                    "file_name": None,
+                    "comments": comment_val,
+                    "auto_renewal": auto_renewal_val,
+                }
+            )
+            existing_numbers.add(contract_no)
+
+        if not to_insert:
+            return {"inserted_count": 0, "skipped_existing_count": skipped_existing}
+
+        self._exec(
+            text(
+                """
+                INSERT INTO contract (
+                    contract_number,
+                    right_holder_id,
+                    valid_from,
+                    valid_to,
+                    signed_date,
+                    status,
+                    direction_type,
+                    file_path,
+                    file_name,
+                    comments,
+                    auto_renewal
+                )
+                VALUES (
+                    :contract_number,
+                    :right_holder_id,
+                    :valid_from,
+                    :valid_to,
+                    :signed_date,
+                    :status,
+                    :direction_type,
+                    :file_path,
+                    :file_name,
+                    :comments,
+                    :auto_renewal
+                )
+                """
+            ),
+            to_insert,
+        )
+
+        return {
+            "inserted_count": len(to_insert),
+            "skipped_existing_count": skipped_existing,
+        }   
+    def sync_right_holders_contacts_from_staging(
+        self,
+        upload_id: str,
+        staging_table: str = "staging_contract",
+        right_holder_table: str = "right_holder",
+    ) -> int:
+        uid = uuid.UUID(str(upload_id))
+
+        rows = self._exec(
+            text(
+                f"""
+                SELECT id, right_holder_id, phone, contact, email
+                FROM {staging_table}
+                WHERE upload_id = :uid
+                AND right_holder_id IS NOT NULL
+                ORDER BY id
+                """
+            ),
+            {"uid": uid},
+        ).fetchall()
+
+        if not rows:
+            return 0
+
+        holder_updates: dict[int, dict[str, Optional[str]]] = {}
+        for row in rows:
+            hid = int(row.right_holder_id)
+            if hid in holder_updates:
+                continue
+
+            raw_phone = getattr(row, "phone", None)
+            phones = self.extract_phone_numbers(raw_phone or getattr(row, "contact", None))
+            primary_phone = ", ".join(phones)[:100] if phones else None
+
+            raw_email = getattr(row, "email", None)
+            clean_email = self.normalize_email(raw_email)
+
+            if primary_phone is not None or clean_email is not None:
+                holder_updates[hid] = {
+                    "id": hid,
+                    "phone": primary_phone,
+                    "email": clean_email,
+                }
+
+        if not holder_updates:
+            return 0
+
+        for payload in holder_updates.values():
+            self._exec(
+                text(
+                    f"""
+                    UPDATE {right_holder_table}
+                    SET
+                        phone = COALESCE(:phone, phone),
+                        email = COALESCE(:email, email)
+                    WHERE id = :id
+                    """
+                ),
+                payload,
+            )
+
+        return len(holder_updates) 
+
+    from types import SimpleNamespace
+
+
+    def create_folders_for_active_contracts(self) -> dict[str, int]:
+        rows = self.repo.get_active_contracts_with_holder()
+        base_dir = getattr(DocumentService, "BASE_STORAGE_DIR", None)
+        print(
+            f"📁 [folders] Найдено активных договоров с ПО: {len(rows)}, BASE_STORAGE_DIR={base_dir}",
+            flush=True,
+        )
+
+        created_count = 0
+        skipped_count = 0
+
+        for row in rows:
+            contract_id = row.get("contract_id")
+            holder_name = row.get("holder_name")
+            if not holder_name:
+                skipped_count += 1
+                print(f"⚠️ [folders] Пропуск contract_id={contract_id}: пустое имя ПО", flush=True)
+                continue
+
+            contract_obj = SimpleNamespace(
+                id=contract_id,
+                contract_number=row.get("contract_number"),
+                status=row.get("status"),
+                right_holder_id=row.get("right_holder_id"),
+            )
+            holder_obj = SimpleNamespace(
+                id=row.get("right_holder_id"),
+                name=holder_name,
+                alias=row.get("holder_alias"),
+            )
+
+            try:
+                dir_path = DocumentService.ensure_active_contract_dir(contract_obj, holder_obj)
+                if dir_path is not None:
+                    created_count += 1
+                else:
+                    skipped_count += 1
+                    print(
+                        f"⚠️ [folders] ensure_active_contract_dir вернул None для contract_id={contract_id}",
+                        flush=True,
+                    )
+            except Exception as exc:
+                skipped_count += 1
+                print(f"❌ [folders] Ошибка для contract_id={contract_id}: {type(exc).__name__}: {exc}", flush=True)
+
+        return {
+            "total_matched": len(rows),
+            "created_count": created_count,
+            "skipped_count": skipped_count,
+        }
+ 
     def sync_from_staging(
             self,
             upload_id: str,
@@ -618,9 +1121,29 @@ class ContractService:
                 upload_id=upload_id,
                 staging_table=staging_table,
             )
+            self.normalize_staging_dates_and_renewal(
+                upload_id=upload_id,
+                staging_table=staging_table,
+            )
+          
+            normalized_phones_count = self.normalize_staging_phones(upload_id=upload_id, staging_table=staging_table)
+
+            self.sync_right_holders_contacts_from_staging(upload_id=upload_id, staging_table=staging_table)
+
+            inserted_count = self.publish_staging_to_contracts(
+                upload_id=upload_id,
+                staging_table=staging_table,
+            )
+            folders_created_count = self.create_folders_for_active_contracts()
+
+            
             return {
                 "enriched_count": enriched_count,
                 "linked_holders_count": linked_holders_count,
+                "normalized_phones_count": normalized_phones_count,
+                "published_count": inserted_count,
+                "folders_created_count": folders_created_count["created_count"]
+              
             }
 
     def export_to_excel(

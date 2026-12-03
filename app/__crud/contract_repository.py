@@ -1,8 +1,11 @@
 """ContractRepository — DB access for the `contract` table (Contract module)."""
 from __future__ import annotations
 
-from typing import Any, Optional
 
+
+
+from typing import Any, Optional
+from sqlalchemy import and_, func, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import joinedload, Session
 
@@ -109,3 +112,45 @@ class ContractRepository:
             self.db.rollback()
             raise
         return True
+
+
+    def get_active_contracts_with_holder(self) -> list[Contract]:
+        stmt = (
+            select(Contract)
+            .options(joinedload(Contract.right_holder))
+            .where(
+                and_(
+                    Contract.status == "ACTIVE",
+                    Contract.right_holder_id.isnot(None),
+                    Contract.contract_number.isnot(None),
+                    func.btrim(Contract.contract_number) != "",
+                )
+            )
+            .order_by(Contract.id)
+        )
+        return list(self.db.execute(stmt).scalars().unique().all())
+
+
+
+
+    def get_active_contracts_with_holder(self) -> list[dict]:
+        sql = text(
+            """
+            SELECT
+                c.id AS contract_id,
+                c.contract_number,
+                c.status,
+                c.right_holder_id,
+                rh.name AS holder_name,
+                rh.alias AS holder_alias
+            FROM contract c
+            INNER JOIN right_holder rh ON rh.id = c.right_holder_id
+            WHERE c.status = 'ACTIVE'
+            AND c.right_holder_id IS NOT NULL
+            AND c.contract_number IS NOT NULL
+            AND BTRIM(CAST(c.contract_number AS TEXT)) <> ''
+            ORDER BY c.id
+            """
+        )
+        rows = self.db.execute(sql).mappings().all()
+        return [dict(r) for r in rows]
