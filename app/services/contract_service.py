@@ -1091,6 +1091,18 @@ class ContractService:
                 dir_path = DocumentService.ensure_active_contract_dir(contract_obj, holder_obj)
                 if dir_path is not None:
                     created_count += 1
+                    self._exec(
+                        text(
+                            """
+                            UPDATE contract
+                            SET file_path = :file_path
+                            WHERE id = :id
+                            """
+                        ),
+                        {"file_path": str(dir_path), "id": int(contract_id)},
+                    )
+                if dir_path is not None:
+                    created_count += 1
                 else:
                     skipped_count += 1
                     print(
