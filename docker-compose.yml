@@ -49,7 +49,7 @@ services:
     volumes:
       - ./app:/app
       - ./.env.test:/app/.env.test
-      - ./docs:/docs
+      - /mnt/d/Storage/Docs:/docs 
     environment:
       PYTHONPATH: /app
       CELERY_BROKER_URL: ${CELERY_BROKER_URL}
@@ -84,7 +84,7 @@ services:
     command: watchfiles --filter python "celery -A core.celery_app worker --loglevel=info"
     volumes:
       - ./app:/app
-      - ./docs:/docs
+      - /mnt/d/Storage/Docs:/docs 
     environment:
       PYTHONPATH: /app
       CELERY_BROKER_URL: ${CELERY_BROKER_URL}
@@ -109,7 +109,7 @@ services:
     command: celery -A core.celery_app beat --loglevel=info
     volumes:
       - ./app:/app
-      - ./docs:/docs 
+      - /mnt/d/Storage/Docs:/docs 
     environment:
       PYTHONPATH: /app
       CELERY_BROKER_URL: ${CELERY_BROKER_URL}
