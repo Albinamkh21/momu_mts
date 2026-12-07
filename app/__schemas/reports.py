@@ -19,6 +19,8 @@ class ReportHistoryItem(BaseModel):
     report_year: int
     play_count: Optional[int] = None
     payout_amount: Optional[float] = None
+    payout_amount_author: Optional[float] = None
+    payout_amount_related: Optional[float] = None
     price_per_play: Optional[float] = None
     upload_id: Optional[str] = None
     created_at: Optional[datetime.datetime] = None

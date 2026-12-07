@@ -7,6 +7,8 @@ const COLUMNS = [
   { key: 'report_month', label: 'Месяц' },
   { key: 'report_year', label: 'Год' },
   { key: 'payout_amount', label: 'Сумма выплаты' },
+  { key: 'payout_amount_author', label: 'Сумма авторские' },
+  { key: 'payout_amount_related', label: 'Сумма смежные' },
   { key: 'created_at', label: 'Создан' },
 ];
 
@@ -88,6 +90,9 @@ export const ReportHistoryTable = ({ items, loading, sortBy, sortDir, onSortChan
            <td style={{ fontWeight: 'bold', whiteSpace: 'nowrap' }}>
             {formatMoney(item.payout_amount)}
           </td>
+          <td style={{ fontWeight: 'bold', whiteSpace: 'nowrap' }}>{formatMoney(item.payout_amount_author)}</td>
+          <td style={{ fontWeight: 'bold', whiteSpace: 'nowrap' }}>{formatMoney(item.payout_amount_related)}</td>
+
             <td>{formatDate(item.created_at)}</td>
           </tr>
         ))}

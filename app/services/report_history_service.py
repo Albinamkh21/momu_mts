@@ -59,6 +59,8 @@ class ReportHistoryService:
                 report_year=report.report_year,
                 play_count=report.play_count,
                 payout_amount=float(report.payout_amount) if report.payout_amount is not None else None,
+                payout_amount_author=float(report.payout_amount_author) if report.payout_amount_author is not None else None,
+                payout_amount_related=float(report.payout_amount_related) if report.payout_amount_related is not None else None,
                 price_per_play=float(report.price_per_play) if report.price_per_play is not None else None,
                 upload_id=report.upload_id,
                 created_at=report.created_at,

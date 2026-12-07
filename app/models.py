@@ -619,6 +619,9 @@ class Report(Base):
     report_year: Mapped[int] = mapped_column(Integer, nullable=False)
     play_count: Mapped[Optional[int]] = mapped_column(Integer, server_default=text('0'))
     payout_amount: Mapped[Optional[decimal.Decimal]] = mapped_column(Numeric(20, 4), server_default=text('0.0'))
+    payout_amount_author: Mapped[Optional[decimal.Decimal]] = mapped_column(Numeric(20, 4), server_default=text('0.0'))
+    payout_amount_related: Mapped[Optional[decimal.Decimal]] = mapped_column(Numeric(20, 4), server_default=text('0.0'))
+
     price_per_play: Mapped[Optional[decimal.Decimal]] = mapped_column(Numeric(20, 6), server_default=text('0.0'))
     upload_id: Mapped[Optional[str]] = mapped_column(Text)
     created_at: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime, server_default=text('CURRENT_TIMESTAMP'))

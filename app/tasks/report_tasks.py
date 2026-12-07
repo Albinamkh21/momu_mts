@@ -336,7 +336,7 @@ def insert_data_into_final_report_table(connection, partner_id: int, right_categ
         final_insert_sql = text("""
             INSERT INTO report (
                 partner_id, right_category_id, right_usage_type_id,
-                report_month, report_year,  payout_amount,  upload_id
+                report_month, report_year,  payout_amount,  payout_amount_author, payout_amount_related,upload_id
             )
             SELECT
                 :partner_id,
@@ -345,6 +345,8 @@ def insert_data_into_final_report_table(connection, partner_id: int, right_categ
                 :month,
                 :year,
                 sum(s.payout_amount),
+                sum(s.payout_amount_author),
+                sum(s.payout_amount_related),
                 :uid
             FROM staging_report_agg  s
             where  s.upload_id = :uid 
