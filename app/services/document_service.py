@@ -161,7 +161,7 @@ class DocumentService:
         
         # 2. Получение пути к шаблону
         template_path = settings.CONTRACT_TEMPLATE_PATH
-        if client_type == RIGHT_HOLDER_TYPE.COMPANY:
+        if client_type == RIGHT_HOLDER_TYPE.LEGAL:
             template_path = settings.DOCS_DIR / "templates" / "contract_template_legal.docx"
         else:
              template_path = settings.DOCS_DIR / "templates" / "contract_template_phys.docx"

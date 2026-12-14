@@ -5,6 +5,7 @@ import {
   updateContractAnnex,
 } from '../api/contractAnnex.api';
 import { ANNEX_STATUS_OPTIONS } from '../components/contractAnnexFilterFields';
+import { formatApiError } from '../../../api/apiError';
 
 const EMPTY_FORM = {
   annex_number: '',
@@ -24,15 +25,7 @@ const emptyItemRow = () => ({
   lyricist_percent: '',
 });
 
-/**
- * Форма шапки приложения (ContractAnnex): номер, дата, статус.
- * В режиме создания дополнительно собирает начальный список произведений —
- * бэкенд требует хотя бы одну строку при создании приложения (`items` не
- * может быть пустым). Дальнейшее редактирование строк (добавление/правка/
- * удаление) выполняется уже через ContractAnnexItems после создания.
- *
- * mode: 'create' | 'view' | 'edit'
- */
+
 export const ContractAnnexForm = ({
   contractId,
   annexId,
@@ -123,7 +116,7 @@ export const ContractAnnexForm = ({
         onDone && onDone(updated);
       }
     } catch (err) {
-      setError(err.response?.data?.detail || 'Не удалось сохранить приложение.');
+      setError(formatApiError(err, 'Не удалось сохранить приложение.'));
     } finally {
       setSaving(false);
     }
@@ -171,14 +164,14 @@ export const ContractAnnexForm = ({
           <table className="rights-table">
             <thead>
               <tr>
-                <th>Код/ISRC</th>
-                <th>Название</th>
+                <th>Код</th>
+                <th>Название песни</th>
                 <th>Исполнитель</th>
-                <th>Смежные %</th>
-                <th>Композитор</th>
-                <th>% муз.</th>
+                <th>% передаваемых смежных прав</th>
+                <th>Автор музыки</th>
+                <th>% передаваемых авторских прав</th>
                 <th>Автор текста</th>
-                <th>% текста</th>
+                <th>% передаваемых авторских прав</th>
                 <th></th>
               </tr>
             </thead>

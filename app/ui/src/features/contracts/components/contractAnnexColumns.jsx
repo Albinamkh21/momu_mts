@@ -44,7 +44,7 @@ export const getContractAnnexColumns = ({ onView, onEdit, onDownloadAnnex }) => 
             onClick={() => onDownloadAnnex && onDownloadAnnex(params.data)}
             title="Скачать приложение"
           >
-            📁
+            📥
           </button>
           <button
             type="button"

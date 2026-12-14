@@ -3,6 +3,7 @@ import { DataGrid } from '../../components/shared/DataGrid';
 import { getContractAnnexDetail, deleteAnnexItem } from './api/contractAnnex.api';
 import { getAnnexItemColumns } from './components/annexItemColumns';
 import { AnnexItemForm } from './editor/AnnexItemForm';
+import { formatApiError } from '../../api/apiError';
 
 /**
  * Список произведений (ContractAnnexItem), относящихся к одному приложению
@@ -23,7 +24,7 @@ export const ContractAnnexItems = ({ contractId, annexId }) => {
     setLoading(true);
     getContractAnnexDetail(contractId, annexId)
       .then((data) => setItems(data.items || []))
-      .catch(() => setActionError('Не удалось загрузить произведения приложения.'))
+      .catch((err) => setActionError(formatApiError(err, 'Не удалось загрузить произведения приложения.')))
       .finally(() => setLoading(false));
   }, [contractId, annexId, reloadTrigger]);
 
@@ -42,7 +43,7 @@ export const ContractAnnexItems = ({ contractId, annexId }) => {
       await deleteAnnexItem(contractId, annexId, itemId);
       setReloadTrigger((prev) => prev + 1);
     } catch (err) {
-      setActionError(err.response?.data?.detail || 'Не удалось удалить произведение.');
+      setActionError(formatApiError(err, 'Не удалось удалить произведение.'));
     }
   };
 

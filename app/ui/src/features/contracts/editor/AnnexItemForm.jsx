@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { addAnnexItem, updateAnnexItem } from '../api/contractAnnex.api';
+import { formatApiError } from '../../../api/apiError';
 
 const buildEmptyForm = (item) => ({
   code: item?.code || '',
@@ -12,10 +13,7 @@ const buildEmptyForm = (item) => ({
   lyricist_percent: item?.lyricist_percent ?? '',
 });
 
-/**
- * Инлайн-форма добавления/редактирования одной строки (произведения) приложения.
- * Используется внутри ContractAnnexItems — не является отдельной страницей.
- */
+
 export const AnnexItemForm = ({ contractId, annexId, item, onDone, onCancel }) => {
   const [form, setForm] = useState(() => buildEmptyForm(item));
   const [saving, setSaving] = useState(false);
@@ -49,7 +47,7 @@ export const AnnexItemForm = ({ contractId, annexId, item, onDone, onCancel }) =
         : await addAnnexItem(contractId, annexId, payload);
       onDone && onDone(saved);
     } catch (err) {
-      setError(err.response?.data?.detail || 'Не удалось сохранить произведение.');
+      setError(formatApiError(err, 'Не удалось сохранить произведение.'));
     } finally {
       setSaving(false);
     }
@@ -75,7 +73,7 @@ export const AnnexItemForm = ({ contractId, annexId, item, onDone, onCancel }) =
       </div>
 
       <div className="form-group">
-        <label className="form-label">Смежные права, %</label>
+        <label className="form-label">% передаваемых смежных прав</label>
         <input
           className="form-control"
           type="number"
@@ -93,7 +91,7 @@ export const AnnexItemForm = ({ contractId, annexId, item, onDone, onCancel }) =
       </div>
 
       <div className="form-group">
-        <label className="form-label">% прав на музыку</label>
+        <label className="form-label">% передаваемых авторских прав</label>
         <input
           className="form-control"
           type="number"
@@ -111,7 +109,7 @@ export const AnnexItemForm = ({ contractId, annexId, item, onDone, onCancel }) =
       </div>
 
       <div className="form-group">
-        <label className="form-label">% прав на текст</label>
+        <label className="form-label">% передаваемых авторских прав</label>
         <input
           className="form-control"
           type="number"

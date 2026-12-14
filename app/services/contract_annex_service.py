@@ -5,6 +5,7 @@ from sqlite3 import IntegrityError
 from typing import Optional
 
 import os
+from zipfile import Path
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
@@ -154,50 +155,32 @@ class ContractAnnexService:
 
         return self._to_response(annex)
 
-    def delete(self, contract_id: int) -> None:
-        obj = self.repo.get_by_id(contract_id)
-        if obj is None:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Договор не найден")
-
-        holder = obj.right_holder
-
-        # Сохраняем пути к файлам приложений перед удалением записей из БД
-        annex_file_paths = [annex.file_path for annex in obj.annexes if annex.file_path]
+    def delete(self, contract_id: int, annex_id: int) -> None:
+        annex = self._get_owned_annex(contract_id, annex_id)
+        annex_file_path = annex.file_path
 
         try:
-            # 1. Удаляем запись договора из БД (приложения удалятся каскадно)
-            deleted = self.repo.delete(contract_id)
+            deleted = self.annex_repo.delete(annex_id)
         except IntegrityError as e:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Договор используется в других данных и не может быть удалён",
+                detail="Приложение используется в других данных и не может быть удалено",
             ) from e
 
         if not deleted:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Договор не найден")
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Приложение не найдено",
+            )
 
-        # 2. Точечно удаляем ТОЛЬКО файлы этого договора и его приложений
-        if holder:
+        if annex_file_path:
             try:
-                from pathlib import Path
-                contract_dir = DocumentService._get_contract_dir(obj, holder)
-                
-                # Удаляем строго файл самого договора (.docx)
-                contract_file = contract_dir / f"Договор_{obj.contract_number}.docx"
-                if contract_file.exists():
-                    contract_file.unlink(missing_ok=True)
-                    print(f"🗑️ Удален файл договора: {contract_file}", flush=True)
-
-                # Удаляем файлы приложений (.xlsx)
-                for path_str in annex_file_paths:
-                    if path_str:
-                        annex_file = Path(path_str)
-                        if annex_file.exists():
-                            annex_file.unlink(missing_ok=True)
-                            print(f"🗑️ Удален файл приложения: {annex_file}", flush=True)
-
+                annex_file = Path(annex_file_path)
+                if annex_file.exists():
+                    annex_file.unlink(missing_ok=True)
+                    print(f"🗑️ Удален файл приложения: {annex_file}", flush=True)
             except Exception as exc:
-                print(f"⚠️ Ошибка при удалении файлов договора/приложений: {exc}", flush=True)
+                print(f"⚠️ Ошибка при удалении файла приложения: {exc}", flush=True)
 
     # ── ContractAnnexItem CRUD ──────────────────────────────────────────────
 

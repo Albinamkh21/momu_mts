@@ -8,13 +8,9 @@ import { ContractAnnexItems } from './ContractAnnexItems';
 import { getContractDetail } from './api/contracts.api';
 import { deleteContractAnnex, downloadContractAnnex } from './api/contractAnnex.api';
 import './contracts.css';
+import { formatApiError } from '../../api/apiError';
 
-/**
- * Список приложений (ContractAnnex) конкретного договора. Приложение не может
- * существовать без договора, поэтому страница всегда открывается с contractId
- * (переход из ContractPage). При клике на приложение открывается само
- * приложение (шапка + таблица произведений — ContractAnnexItems).
- */
+
 export const ContractAnnexPage = ({ contractId, onBack }) => {
   const { loading, fetchContractAnnexesData } = useContractAnnexes(contractId);
   const [contract, setContract] = useState(null);
@@ -60,7 +56,7 @@ export const ContractAnnexPage = ({ contractId, onBack }) => {
       if (editorState?.annexId === annexId) closeEditor();
       setSearchTrigger((prev) => prev + 1);
     } catch (err) {
-      setActionError(err.response?.data?.detail || 'Не удалось удалить приложение.');
+      setActionError(formatApiError(err, 'Не удалось удалить приложение.'));
     }
   };
 
@@ -82,7 +78,7 @@ const handleDownloadAnnex = async (annex) => {
     link.remove();
     window.URL.revokeObjectURL(url);
   } catch (err) {
-    setActionError(err.response?.data?.detail || 'Не удалось скачать файл приложения.');
+    setActionError(formatApiError(err, 'Не удалось скачать файл приложения.'));
   }
 };
 

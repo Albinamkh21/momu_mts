@@ -830,3 +830,21 @@ select[multiple] option:checked {
 .sort-arrow {
   color: var(--active-color, #3b82f6);
 }
+
+
+.annex-item-form .form-group {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.annex-item-form .form-label {
+  flex: 0 0 180px;
+  margin-bottom: 0;
+}
+
+.annex-item-form .form-control {
+  flex: 1;
+  min-width: 0;
+}
