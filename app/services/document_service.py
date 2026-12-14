@@ -64,7 +64,7 @@ class DocumentService:
     def _prepare_context(cls, contract, holder, payload_extra: dict) -> dict:
 
         h_type = (holder.type or "").upper()
-        is_company = h_type in ("COMPANY", "LABEL")
+        is_company = h_type in ("LEGAL", "LABEL")
 
         signed_date = contract.signed_date or date.today()
         valid_from  = contract.valid_from  or date.today()

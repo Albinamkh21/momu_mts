@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { uploadCatalogV2, downloadCatalogWithUsage, deleteLabelData, getLabels, getRightUsageTypes, getUsers } from './api/catalog.api';
+import { uploadCatalogV2, downloadCatalogWithUsage, deleteLabelData, getLabels, getRightUsageTypes, getUsers, downloadCatalogReadyFile } from './api/catalog.api';
 import { useTaskLogs } from '../../hooks/useTaskLogs';
 import TaskLogsPanel from '../../components/TaskLogsPanel';
 import { ConfirmModal } from '../../components/ConfirmModal';
@@ -25,6 +25,7 @@ export function CatalogPage() {
   const fileInputRef = useRef();
   const [activeTaskId, setActiveTaskId] = useState(null);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+  const [downloadUrl, setDownloadUrl] = useState(null);
 
   const { logs, setLogs } = useTaskLogs(activeTaskId);
 
@@ -46,6 +47,7 @@ export function CatalogPage() {
     setMessage('⏳ Запуск загрузки...');
     setLogs([]);
     setActiveTaskId(null);
+    setDownloadUrl(null);
 
     try {
       const res = await uploadCatalogV2(file, labelId);
@@ -72,6 +74,7 @@ export function CatalogPage() {
     setMessage('⏳ Запуск генерации...');
     setLogs([]);
     setActiveTaskId(null);
+    setDownloadUrl(null);
 
     try {
       const res = await downloadCatalogWithUsage(labelId, rightUsageTypeId, exportFormat === '' ? null : exportFormat);
@@ -103,6 +106,7 @@ export function CatalogPage() {
     setLogs([]);
     setActiveTaskId(null);
 
+
     try {
       const res = await deleteLabelData(labelId);
       if (res.task_id) {
@@ -121,33 +125,45 @@ export function CatalogPage() {
     }
   };
 
-  // --- Эффект для отслеживания завершения задачи (по последнему логу) ---
-  useEffect(() => {
-    if (!activeTaskId || logs.length === 0) return;
-    const lastLog = logs[logs.length - 1];
-    // Если последнее сообщение сигнализирует об успехе или ошибке – снимаем лоадер
-    if (
-      lastLog.message.includes('✅') ||
-      lastLog.message.includes('❌') ||
-      lastLog.message.includes('Файл сохранён') ||
-      lastLog.message.includes('удалены')
-    ) {
-      // Сбросим соответствующий флаг загрузки в зависимости от операции
-      // (можно анализировать по task_id, но проще сбросить все)
+    useEffect(() => {
+      if (!activeTaskId || logs.length === 0) return;
+
+      // Ищем финальный лог среди ВСЕХ сообщений, а не только последнего
+      const finalLog = logs.find((l) =>
+        l?.message && (
+          l.message.includes('Скачать:') ||
+          l.message.includes('Нет данных') ||
+          l.message.includes('не найдено') ||
+          l.message.includes('❌')
+        )
+      );
+      if (!finalLog) return;
+
+      // Снимаем лоадеры — раз пришёл финальный лог
       setUploading(false);
       setDownloadLoading(false);
       setDeleteLoading(false);
-      // Дополнительно обновим списки, если нужно
-      if (lastLog.message.includes('удалены') || lastLog.message.includes('Файл сохранён')) {
-        getLabels().then(setLabels).catch(() => setLabels([]));
-      }
-      if (lastLog.message.includes('загружен') || lastLog.message.includes('удалены')) {
-        fileInputRef.current && (fileInputRef.current.value = '');
-      }
-    }
-  }, [logs, activeTaskId]);
 
-  // --- Вёрстка (без изменений, кроме консоли логов) ---
+      if (finalLog.message.includes('Скачать:')) {
+        const filename = finalLog.message.split('Скачать:').pop().trim();
+        setDownloadUrl(filename);
+        return;
+      }
+
+      if (
+        finalLog.message.includes('Нет данных') ||
+        finalLog.message.includes('не найдено')
+      ) {
+        setDownloadUrl(null);
+        setMessage('ℹ️ Данных для выгрузки не найдено');
+        return;
+      }
+
+      if (finalLog.message.includes('❌')) {
+        setMessage(finalLog.message);
+      }
+    }, [logs, activeTaskId]);
+
   return (
     <div className="page-container">
       <h1 className="page-title">Работа с каталогом</h1>
@@ -202,9 +218,27 @@ export function CatalogPage() {
         </div>
         <div className="form-group">
           <button type="submit" disabled={downloadLoading} className="btn btn-primary">
-            {downloadLoading ? 'Сборка...' : 'Скачать Excel'}
+            {downloadLoading ? 'Сборка...' : 'Выгрузить данные каталога'}
           </button>
         </div>
+        {downloadUrl && (
+            <div className="form-group" style={{ marginTop: '16px' }}>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={async () => {
+                  try {
+                    await downloadCatalogReadyFile(downloadUrl);
+                  } catch (err) {
+                    console.error(err);
+                    setMessage('❌ Не удалось скачать файл каталога');
+                  }
+                }}
+              >
+                Скачать файл каталога
+              </button>
+            </div>
+          )}
       </form>
 
       <hr className="divider" />
@@ -237,6 +271,7 @@ export function CatalogPage() {
           setDownloadLoading(false);
           setDeleteLoading(false);
           setLogs([]);
+          setDownloadUrl(null);
         }}
       />
 

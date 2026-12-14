@@ -1,7 +1,7 @@
 export const RIGHT_HOLDER_TYPE_OPTIONS = [
   { value: 'INDIVIDUAL', label: 'Физ. лицо' },
-  { value: 'COMPANY', label: 'Юр. лицо' },
-  { value: 'IP', label: 'ИП' },
+  { value: 'LEGAL', label: 'Юр. лицо' }
+  
 ];
 
 export const getRightHolderFilterFields = (labels) => [

@@ -40,7 +40,7 @@ MONTHS_RU = {
 
 class RIGHT_HOLDER_TYPE:
     INDIVIDUAL = 1
-    COMPANY = 2
+    LEGAL = 2
 
 # ── Транслитерация кириллицы → латиница ─────────────────────────
 _TRANSLIT_MAP = {

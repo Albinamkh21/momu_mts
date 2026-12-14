@@ -480,7 +480,7 @@ class Release(Base):
 class RightHolder(Base):
     __tablename__ = 'right_holder'
     __table_args__ = (
-        CheckConstraint("type IN ('INDIVIDUAL', 'COMPANY', 'IP', 'UNKNOWN', 'LABEL')", name='right_holder_type_check'),
+        CheckConstraint("type IN ('INDIVIDUAL', 'LEGAL', 'UNKNOWN', 'LABEL')", name='right_holder_type_check'),
         ForeignKeyConstraint(['label_id'], ['label.id'], name='right_holder_label_id_fkey'),
         PrimaryKeyConstraint('id', name='right_holder_pkey'),
         UniqueConstraint('name', name='right_holder_name_key'),

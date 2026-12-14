@@ -70,10 +70,10 @@ def upgrade() -> None:
     op.create_check_constraint(
         'right_holder_type_check',
         'right_holder',
-        "type IN ('INDIVIDUAL', 'COMPANY', 'IP', 'UNKNOWN', 'LABEL')"
+        "type IN ('INDIVIDUAL', 'LEGAL', 'UNKNOWN', 'LABEL')"
     )
 
-    # Переводим старые пустые значения в UNKNOWN
+  
     op.execute("UPDATE right_holder SET type = 'UNKNOWN' WHERE type IS NULL;")
 
     

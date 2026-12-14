@@ -51,7 +51,7 @@ def upgrade() -> None:
     op.add_column('right_holder', sa.Column('bank_name', sa.String(length=255), nullable=True))
     op.add_column('right_holder', sa.Column('bik', sa.String(length=20), nullable=True))
     op.create_check_constraint(
-        'right_holder_type_check', 'right_holder', "type IN ('INDIVIDUAL', 'COMPANY', 'IP')"
+        'right_holder_type_check', 'right_holder', "type IN ('INDIVIDUAL', 'LEGAL', 'UNKNOWN', 'LABEL')"
     )
 
     # --- contract: переименование + новые поля ---

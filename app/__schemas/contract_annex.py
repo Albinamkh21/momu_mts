@@ -1,8 +1,8 @@
 from datetime import date
 from decimal import Decimal
 from enum import Enum
-from typing import Optional, List, Literal  
-from pydantic import BaseModel, Field
+from typing import Any, Optional, List, Literal  
+from pydantic import BaseModel, Field, field_validator
 
 
 class AnnexItemPayload(BaseModel):
@@ -27,9 +27,17 @@ class IncomingAnnexPayload(BaseModel):
     request_type: Literal["ANNEX"] = "ANNEX"   
     contract_number: str = Field(..., description="Номер договора, к которому привязывается приложение")
     annex_number: str = Field(..., description="Номер приложения (например, '1' или '2-1')")
-    doc_date: date = Field(..., description="Дата документа")
+
+    doc_date: date = Field(..., validation_alias="contract_date", description="Дата документа")
     
     items: List[AnnexItemPayload] = Field(..., min_length=1, description="Список треков и авторов")
+
+    @field_validator('contract_number', mode='before')
+    @classmethod
+    def convert_int_to_str(cls, v: Any) -> Any:
+        if isinstance(v, int):
+            return str(v)
+        return v    
 
 
 class AnnexItemCreate(BaseModel):
@@ -132,3 +140,5 @@ class ContractAnnexListItem(BaseModel):
 class ContractAnnexListResponse(BaseModel):
     items: List[ContractAnnexListItem]
     total: int
+
+

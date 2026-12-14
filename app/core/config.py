@@ -120,6 +120,11 @@ class Settings(BaseSettings):
     SMTP_PASSWORD: str = os.getenv("SMTP_PASSWORD", "")
     SMTP_FROM: str = os.getenv("SMTP_FROM", '"MOMU" <noreply@momu.kz>')
 
+    TELEGRAM_API_ID: int = int(os.getenv("TELEGRAM_API_ID", "0"))
+    TELEGRAM_API_HASH: str = os.getenv("TELEGRAM_API_HASH", "")
+    TELEGRAM_SESSION_PATH: str = "/app/momu_reader"
+    TELEGRAM_TARGET_CHAT: int = 9120677470
+
     
 
 settings = Settings()

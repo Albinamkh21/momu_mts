@@ -1,8 +1,8 @@
 from __future__ import annotations
 
 from datetime import date
-from typing import Optional, Literal
-from pydantic import BaseModel, ConfigDict
+from typing import Optional, Literal, Any
+from pydantic import BaseModel, ConfigDict, field_validator
 
 
 class ExternalContractCreateRequest(BaseModel):
@@ -45,3 +45,19 @@ class ExternalContractCreateRequest(BaseModel):
     director_short: Optional[str] = None
     
     label_id: Optional[int] = None
+
+
+    @field_validator('contract_number', mode='before')
+    @classmethod
+    def convert_int_to_str(cls, v: Any) -> Any:
+        if isinstance(v, int):
+            return str(v)
+        return v
+
+    # 2. Превращаем пустую строку в None для всех дат , 'id_document_issue_date', 'valid_from', 'signed_date'
+    @field_validator('valid_to',  'id_document_issue_date',  mode='before', check_fields=False)
+    @classmethod
+    def empty_str_to_none(cls, v: Any) -> Any:
+        if v == "":
+            return None
+        return v

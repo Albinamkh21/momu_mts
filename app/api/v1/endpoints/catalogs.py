@@ -1,4 +1,5 @@
 from fastapi import APIRouter, UploadFile, File, HTTPException, Form
+from fastapi.responses import FileResponse  
 import shutil
 import os
 from uuid import uuid4
@@ -46,3 +47,23 @@ async def delete_label_data(label_id: int):
         "task_id": task_result.id,
         "label_id": label_id
     }
+
+@router.get("/download_file/{filename}")
+def download_catalog_file(filename: str):
+    # защита от path traversal
+    safe_name = os.path.basename(filename)
+    path = os.path.join(STORAGE_DIR, safe_name)
+
+    if not os.path.isfile(path):
+        raise HTTPException(status_code=404, detail="File not found")
+
+    # не даём скачивать чужие файлы через catalog-роут
+    if not safe_name.startswith("catalog_"):
+        raise HTTPException(status_code=403, detail="Forbidden")
+
+    return FileResponse(
+        path,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        if safe_name.endswith(".xlsx") else "application/zip",
+        filename=safe_name,
+    )

@@ -1,8 +1,10 @@
+from glob import glob
 import os
 import re as _re
 import uuid
 from datetime import datetime
 import time
+import zipfile
 import polars as pl
 from polars import lit
 from sqlalchemy import create_engine, text
@@ -16,6 +18,7 @@ from services.csv_writer import BaseCSVWriter, TomeExcelWriter, TomeWriterFactor
 import xlsxwriter
 import csv
 import sys
+import glob
 
 
 
@@ -239,6 +242,7 @@ def export_normalized_catalog_to_flat(self, output_path: str = None, label_id: i
     os.makedirs(storage_dir, exist_ok=True)
     total_rows = 0
     CHUNK_SIZE = 100000
+    created_files: list[str] = []
 
 
     # 3. Выполнение и запись
@@ -309,11 +313,41 @@ def export_normalized_catalog_to_flat(self, output_path: str = None, label_id: i
                 #full_writer.close()
                 tome_writer.close()
 
+                created_files.extend(sorted(glob.glob(os.path.join(storage_dir, f"{base_filename}*.xlsx"))))
+                created_files.extend(sorted(glob.glob(os.path.join(storage_dir, f"{base_filename}*.csv"))))
+
         if total_rows == 0:
+            TaskProgress.emit(task_id, "ℹ️ Нет данных для выгрузки")
+            print("ℹ️ Нет данных для выгрузки")
             return {"status": "success", "message": "Нет данных"}
 
+        if not created_files:
+            TaskProgress.emit(task_id, "❌ Файлы не созданы")
+            return {"status": "error", "message": "Files not generated"}
+
+        # Один файл — отдаём как есть. Несколько (separate_by_rights / сплит по max_rows) — упаковываем в ZIP.
+        if len(created_files) > 1:
+            zip_name = f"catalog_{export_format}_{datetime.now().strftime('%Y%m%d_%H%M%S')}.zip"
+            zip_path = os.path.join(storage_dir, zip_name)
+            with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zf:
+                for f in created_files:
+                    zf.write(f, arcname=os.path.basename(f))
+                    os.remove(f)
+            final_file_path = zip_path
+        else:
+            final_file_path = created_files[0]
+
+        filename = os.path.basename(final_file_path)
+
         TaskProgress.emit(task_id, f"✅ Успешно: {total_rows} строк.")
-        return {"status": "success", "rows_exported": total_rows}
+        TaskProgress.emit(task_id, f"✅ Каталог готов. Скачать: {filename}")
+
+        return {
+            "status": "success",
+            "rows_exported": total_rows,
+            "file_path": final_file_path,
+            "file_name": filename,
+        }
 
     except Exception as e:
         TaskProgress.emit(task_id, f"❌ Ошибка: {e}", level="error")

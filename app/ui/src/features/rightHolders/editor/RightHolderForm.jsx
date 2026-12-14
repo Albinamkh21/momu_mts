@@ -77,7 +77,7 @@ export const RightHolderForm = ({ rightHolderId, mode = 'edit', onDone, onCancel
     setSaving(true);
     try {
       // name всегда выводится автоматически: ФИО для физлица/ИП, название компании для юрлица
-      const name = form.type === 'COMPANY' ? form.company_name : form.full_name;
+    const name = form.type === 'LEGAL' ? form.company_name : form.full_name;
       const payload = { ...form, name };
       Object.keys(payload).forEach((key) => {
         if (payload[key] === '') payload[key] = null;
@@ -95,7 +95,7 @@ export const RightHolderForm = ({ rightHolderId, mode = 'edit', onDone, onCancel
     }
   };
 
-  const isCompany = form.type === 'COMPANY';
+  const isCompany = form.type === 'LEGAL';
   const isPersonLike = form.type === 'INDIVIDUAL' || form.type === 'IP';
 
   if (loading) return <div className="loading-text">Загрузка...</div>;

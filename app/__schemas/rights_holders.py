@@ -17,8 +17,7 @@ CleanEmail = Annotated[Optional[EmailStr], BeforeValidator(_empty_to_none)]
 
 class RightsHolderType(str, Enum):
     INDIVIDUAL = "INDIVIDUAL"
-    COMPANY = "COMPANY"
-    IP = "IP"
+    LEGAL = "LEGAL"
     UNKNOWN = "UNKNOWN"
     LABEL = "LABEL"
 
@@ -51,12 +50,12 @@ class RightsHolderBase(BaseModel):
 
     @model_validator(mode="after")
     def _validate_type_specific_fields(self) -> "RightsHolderBase":
-        if self.type in (RightsHolderType.INDIVIDUAL, RightsHolderType.IP) and not self.full_name:
-            raise ValueError("full_name обязателен для физического лица/ИП")
-        if self.type == RightsHolderType.COMPANY and not self.company_name:
+        if self.type in (RightsHolderType.INDIVIDUAL) and not self.full_name:
+            raise ValueError("full_name обязателен для физического лица")
+        if self.type == RightsHolderType.LEGAL and not self.company_name:
             raise ValueError("company_name обязателен для юридического лица")
-        if self.type in (RightsHolderType.COMPANY, RightsHolderType.IP) and not self.iin_bin:
-            raise ValueError("iin_bin обязателен для юридического лица/ИП")
+        if self.type == RightsHolderType.LEGAL and not self.iin_bin:
+            raise ValueError("iin_bin обязателен для юридического лица")
         return self
 
 
@@ -67,12 +66,12 @@ class RightsHolderCreate(RightsHolderBase):
         company_name = self.company_name.strip() if self.company_name else ""
         iin_bin = self.iin_bin.strip() if self.iin_bin else ""
 
-        if self.type in (RightsHolderType.INDIVIDUAL, RightsHolderType.IP) and not full_name:
-            raise ValueError("full_name обязателен для физического лица/ИП")
-        if self.type == RightsHolderType.COMPANY and not company_name:
+        if self.type == RightsHolderType.INDIVIDUAL and not full_name:
+            raise ValueError("full_name обязателен для физического лица")
+        if self.type == RightsHolderType.LEGAL and not company_name:
             raise ValueError("company_name обязателен для юридического лица")
-        if self.type in (RightsHolderType.COMPANY, RightsHolderType.IP) and not iin_bin:
-            raise ValueError("iin_bin обязателен для юридического лица/ИП")
+        if self.type == RightsHolderType.LEGAL and not iin_bin:
+            raise ValueError("iin_bin обязателен для юридического лица")
         return self
 
 

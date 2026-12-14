@@ -34,3 +34,5 @@ email-validator
 python-docx
 psycopg[binary]>=3.0.0
 
+telethon
+

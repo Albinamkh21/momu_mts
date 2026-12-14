@@ -69,8 +69,10 @@ def update_staging_track_ids(conn, upload_id: str, task_id: str, label_id: str):
             AND sc.isrc IS NOT NULL
             AND t.isrc = sc.isrc
             AND t.label_own_code = NULLIF(sc.right_id, '');
-
-            
+    """)
+    conn.execute(query, {"upload_id": upload_id, "label_id": label_id})     
+    
+    query = text("""
             UPDATE staging_catalog_v2 sc
             SET track_id = t.id, status = 'existing'
             FROM track t
@@ -81,7 +83,10 @@ def update_staging_track_ids(conn, upload_id: str, task_id: str, label_id: str):
             AND (t.isrc IS NULL OR t.isrc = '')
             AND t.label_own_code = NULLIF(sc.right_id, '')
             AND t.title_norm_key = sc.track_name_norm_key;
-           
+         """)
+    conn.execute(query, {"upload_id": upload_id, "label_id": label_id})   
+    
+    query = text("""
             UPDATE staging_catalog_v2 sc
             SET track_id = t.id, status = 'existing'
             FROM track t
@@ -90,12 +95,9 @@ def update_staging_track_ids(conn, upload_id: str, task_id: str, label_id: str):
             AND sc.isrc IS NULL
             AND t.label_own_code = NULLIF(sc.right_id, '')
             AND t.title_norm_key = sc.track_name_norm_key;
-
-            
-
-
     """)
     conn.execute(query, {"upload_id": upload_id, "label_id": label_id})
+
     TaskProgress.emit(upload_id,"Finished track update in staging_catalog_v2")
     print("Finished track update in staging_catalog_v2")
 
@@ -1141,9 +1143,10 @@ def _sync_right_holders_v2(conn, upload_id, staging_table="staging_catalog_v2"):
             FROM right_holder_names
             ORDER BY name, effective_date NULLS LAST, termination_date NULLS LAST
         )
-        INSERT INTO right_holder (name, label_id, effective_date, termination_date)
+        INSERT INTO right_holder (name, iin_bin,  label_id, effective_date, termination_date)
         SELECT 
             d.name,
+            NULL::TEXT AS iin_bin,
             l.id,
             CASE
                 WHEN d.effective_date ~ '^[0-9]{{4}}-[0-9]{{2}}-[0-9]{{2}}' THEN CAST(d.effective_date AS DATE)
@@ -1157,7 +1160,7 @@ def _sync_right_holders_v2(conn, upload_id, staging_table="staging_catalog_v2"):
             END
         FROM deduped d
         LEFT JOIN label l ON l.name = d.label_name
-        ON CONFLICT (name) DO UPDATE SET
+        ON CONFLICT (name, iin_bin) DO UPDATE SET
             label_id = EXCLUDED.label_id,
             effective_date = COALESCE(EXCLUDED.effective_date, right_holder.effective_date),
             termination_date = COALESCE(EXCLUDED.termination_date, right_holder.termination_date)
@@ -1541,9 +1544,10 @@ def _sync_tracks_v2_name(conn, upload_id, staging_table="staging_catalog_v2"):
 def _build_track_map_v2(conn, upload_id, staging_table="staging_catalog_v2"):
     """ЭТАП СОЗДАНИЯ ОДНОЗНАЧНОЙ КАРТЫ (MAP)"""
     t0 = time.time()
+    conn.execute(text("DROP TABLE IF EXISTS tmp_track_map; "))
     conn.execute(
         text(f"""
-        DROP TABLE IF EXISTS tmp_track_map;
+      
         CREATE TEMP TABLE tmp_track_map AS
         SELECT 
             sc.id AS staging_id,
@@ -1584,11 +1588,12 @@ def _build_track_map_v2(conn, upload_id, staging_table="staging_catalog_v2"):
         WHERE sc.upload_id = :upload_id   AND (sc.isrc IS NULL ) AND sc.right_id IS NOT NULL and sc.status = 'inserted';
         
     
-        CREATE INDEX idx_tmp_map_sid ON tmp_track_map(staging_id);
-        CREATE INDEX idx_tmp_map_tid ON tmp_track_map(track_id);
-        ANALYZE tmp_track_map;
+      
         """), {"upload_id": upload_id}
     )
+    conn.execute(text("CREATE INDEX idx_tmp_map_sid ON tmp_track_map(staging_id)"))
+    conn.execute(text("CREATE INDEX idx_tmp_map_tid ON tmp_track_map(track_id)"))
+    conn.execute(text("ANALYZE tmp_track_map"))
     elapsed = time.time() - t0
     print(f"✅ tmp_track_map создана ({elapsed:.1f} сек)")
     TaskProgress.emit(upload_id, f"✅ tmp_track_map создана ({elapsed:.1f} сек)")

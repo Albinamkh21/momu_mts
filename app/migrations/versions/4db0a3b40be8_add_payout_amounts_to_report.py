@@ -38,7 +38,34 @@ def upgrade() -> None:
         ),
     )
 
+    op.drop_constraint("right_holder_type_check", "right_holder", type_="check")
+
+    # 3. Обновляем данные ДО добавления нового constraint
+    op.execute("UPDATE right_holder SET type = 'LEGAL' WHERE type = 'COMPANY'")
+   
+
+    # 4. Добавляем новое ограничение
+    op.create_check_constraint(
+        "right_holder_type_check",
+        "right_holder",
+        "type IN ('INDIVIDUAL', 'LEGAL', 'UNKNOWN', 'LABEL')",
+    )
+
 
 def downgrade() -> None:
+
+    # 1. Откат constraint
+    op.drop_constraint("right_holder_type_check", "right_holder", type_="check")
+
+   
+    op.execute("UPDATE right_holder SET type = 'COMPANY' WHERE type = 'LEGAL'")
+
+    # 3. Возвращаем старое ограничение (с IP и COMPANY)
+    op.create_check_constraint(
+        "right_holder_type_check",
+        "right_holder",
+        "type IN ('INDIVIDUAL', 'COMPANY', 'IP', 'UNKNOWN', 'LABEL')",
+    )
+
     op.drop_column("report", "payout_amount_related")
     op.drop_column("report", "payout_amount_author")
