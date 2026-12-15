@@ -50,6 +50,7 @@ def upgrade() -> None:
         "right_holder",
         "type IN ('INDIVIDUAL', 'LEGAL', 'UNKNOWN', 'LABEL')",
     )
+    op.execute("CREATE UNIQUE INDEX right_holder_name_iin_bin_uidx ON public.right_holder USING btree (name, iin_bin) NULLS NOT DISTINCT;")
 
 
 def downgrade() -> None:
@@ -69,3 +70,5 @@ def downgrade() -> None:
 
     op.drop_column("report", "payout_amount_related")
     op.drop_column("report", "payout_amount_author")
+    op.execute("DROP INDEX IF EXISTS right_holder_name_iin_bin_uidx;")
+    

@@ -131,8 +131,8 @@ class DocumentService:
         else:
             holder_part = holder_name or alias
 
-        #raw_name = f"{contract_number}_ЛД_{holder_part}" if holder_part else f"{contract_number}_ЛД"
-        raw_name = holder_part
+        raw_name = f"{contract_number}_ЛД_{holder_part}" if holder_part else f"{contract_number}_ЛД"
+        #raw_name = holder_part
         clean_folder_name = "".join(
             c for c in raw_name if c.isalnum() or c in (" ", "_", "-", "(", ")")
         ).strip()
