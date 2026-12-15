@@ -124,6 +124,7 @@ class Settings(BaseSettings):
     TELEGRAM_API_HASH: str = os.getenv("TELEGRAM_API_HASH", "")
     TELEGRAM_SESSION_PATH: str = "/app/momu_reader"
     TELEGRAM_TARGET_CHAT: int = 9120677470
+    TELEGRAM_STRING_SESSION: str = ""
 
     
 

@@ -10,3 +10,5 @@ node_modules/
 mta_archives/    
 *.session
 app/momu_reader/
+app/celerybeat-schedule
+app/celerybeat-schedule-*

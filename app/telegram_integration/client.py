@@ -4,6 +4,7 @@ from datetime import datetime, timedelta, timezone
 
 from telethon import TelegramClient
 from core.config import settings
+from telethon.sessions import StringSession
 
 logger = logging.getLogger(__name__)
 
@@ -11,12 +12,21 @@ class TelegramAPIClient:
     """Клиент для чтения сообщений из чата с ботом через MTProto (Telethon)"""
 
     def __init__(self):
+        # Приоритет — StringSession. Если пусто — fallback на файл.
+        if settings.TELEGRAM_STRING_SESSION:
+            session = StringSession(settings.TELEGRAM_STRING_SESSION)
+            logger.info("Telegram: используется StringSession")
+        else:
+            session = settings.TELEGRAM_SESSION_PATH
+            logger.info(f"Telegram: используется файл {session}")
+
         self.client = TelegramClient(
-            settings.TELEGRAM_SESSION_PATH,
+            session,
             settings.TELEGRAM_API_ID,
-            settings.TELEGRAM_API_HASH
+            settings.TELEGRAM_API_HASH,
         )
         self.target_chat = settings.TELEGRAM_TARGET_CHAT
+   
 
     async def get_updates(self, offset: int = None, days_limit: int = 2) -> List[Dict[str, Any]]:
         """
@@ -28,6 +38,8 @@ class TelegramAPIClient:
 
         try:
             await self.client.start()
+
+            await self.client.get_dialogs()
 
             # Умное определение: если строка состоит только из цифр — превращаем в int
             target = self.target_chat
