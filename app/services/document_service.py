@@ -73,8 +73,11 @@ class DocumentService:
         cname = holder.name or ""
         udl_titles = holder.id_document_type
 
-        # Для юрлиц документ-удостоверение — это БИН, а не удостоверение личности.
-        udl_short = holder.id_document_type + " " + (holder.id_document_number or "")
+        doc_type = (holder.id_document_type or "").strip()
+        doc_num = (holder.id_document_number or "").strip()
+        udl_short = f"{doc_type} {doc_num}".strip()
+        
+
 
         return {
             # ─── Шапка договора ─────────────────────────────────────────────
@@ -92,7 +95,7 @@ class DocumentService:
 
             # ─── Удостоверение личности / БИН ───────────────────────────────
             "udl":             udl_short,
-            "udl_num_title":   holder.id_document_type,
+            "udl_num_title":   doc_type,
             "udl_num_footer":  holder.id_document_number or "",
             "udl_vidan_title": "выдан" if not is_company else "выдано",
             "udl_vidan":       holder.id_document_issued_by or "",
